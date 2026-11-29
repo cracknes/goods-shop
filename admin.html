@@ -23,6 +23,7 @@
       <div class="category-maingroup">
         <button type="button" class="category-group-toggle" data-group="menu">메뉴</button>
         <button type="button" class="category-group-toggle" data-group="stock">주식</button>
+        <button type="button" class="category-group-toggle" data-group="realestate">부동산</button>
         <button type="button" class="category-group-toggle" data-group="product">상품</button>
         <button type="button" class="category-group-toggle" data-group="user">사용자</button>
       </div>
@@ -37,6 +38,10 @@
         <button data-tab="topmovers">코스피 등락률</button>
         <button data-tab="slbrank">주식대차 종목순위</button>
         <button data-tab="slbdealing">종목별 대차거래현황</button>
+      </div>
+      <div class="category-group-items" data-subgroup="realestate">
+        <button data-tab="reweekly">아파트 매매가격 동향</button>
+        <button data-tab="remonthly">월간 주택가격 동향</button>
       </div>
       <div class="category-group-items" data-subgroup="product">
         <button data-tab="productstats">상품통계</button>
@@ -651,6 +656,31 @@
         <p id="slbdealing-status" class="muted"></p>
       </div>
 
+      <!-- 부동산: 한국부동산원(R-ONE) 통계. 두 하위 메뉴가 같은 화면 구성을 쓰고 통계표만 다름
+           (서버 함수 reb-housing-stats, 인증키는 서버 비밀값으로만 존재). -->
+      <div class="card" id="reweekly-panel" hidden>
+        <p class="muted">한국부동산원 주간 아파트 매매가격지수예요. 지역을 고르면 그 안의 시·군·구별 지난주 대비 변동률을 보여주고, 지역을 누르면 최근 12주 추이가 나와요.</p>
+        <label class="form-section-label" for="reweekly-sido" style="margin-top:0;">지역</label>
+        <select id="reweekly-sido"><option value="">전국</option></select>
+        <p id="reweekly-status" class="muted"></p>
+        <div id="reweekly-result"></div>
+      </div>
+
+      <div class="card" id="remonthly-panel" hidden>
+        <p class="muted">한국부동산원 월간 주택 매매가격지수예요. 주택 유형과 지역을 고르면 시·군·구별 지난달 대비 변동률을 보여주고, 지역을 누르면 최근 12개월 추이가 나와요.</p>
+        <label class="form-section-label" for="remonthly-type" style="margin-top:0;">주택 유형</label>
+        <select id="remonthly-type">
+          <option value="종합">주택종합</option>
+          <option value="아파트">아파트</option>
+          <option value="연립">연립/다세대</option>
+          <option value="단독">단독주택</option>
+        </select>
+        <label class="form-section-label" for="remonthly-sido">지역</label>
+        <select id="remonthly-sido"><option value="">전국</option></select>
+        <p id="remonthly-status" class="muted"></p>
+        <div id="remonthly-result"></div>
+      </div>
+
       <div class="card" id="settlementcost-panel" hidden>
         <div class="tab-bar">
           <button type="button" data-settlementcosttab="search" class="active">조회</button>
@@ -819,6 +849,9 @@
     document.getElementById("settlementcost-panel").hidden = tab !== "settlementcost";
     document.getElementById("users-panel").hidden = tab !== "users";
     document.getElementById("errorlogs-panel").hidden = tab !== "errorlogs";
+    document.getElementById("reweekly-panel").hidden = tab !== "reweekly";
+    document.getElementById("remonthly-panel").hidden = tab !== "remonthly";
+    if (tab === "reweekly" || tab === "remonthly") loadRealEstate(tab);
     if (tab === "errorlogs") loadErrorLogs();
   }
 
@@ -3594,6 +3627,123 @@
     statusEl.textContent = `${data.length}건 (최근 200건까지 표시)`;
     renderSlbRankHistoryList();
   }
+
+  // ── 부동산(한국부동산원 R-ONE) ─────────────────────────────────────────────
+  // 서버 함수 reb-housing-stats가 최신 시점의 전 지역(236곳) 지수·변동률을 한 번에 주므로, 지역 선택을
+  // 바꿀 때는 다시 부르지 않고 받아둔 데이터로 화면만 다시 그림. 지역을 누를 때만 추이를 따로 부름.
+  const reCache = {}; // { "reweekly" | "remonthly:종합" ... : 응답 }
+
+  function reKey(tab) {
+    return tab === "remonthly" ? `remonthly:${document.getElementById("remonthly-type").value}` : "reweekly";
+  }
+  function reRequest(tab, extra = {}) {
+    return tab === "remonthly"
+      ? { stat: "monthly", houseType: document.getElementById("remonthly-type").value, ...extra }
+      : { stat: "weekly-apt", ...extra };
+  }
+  async function invokeReb(body) {
+    const { data, error } = await supabaseClient.functions.invoke("reb-housing-stats", { body });
+    if (error) {
+      let detail = error.message;
+      try { const b = await error.context.json(); if (b?.error) detail = b.error + (b.detail ? ` (${b.detail})` : ""); } catch (_) {}
+      throw new Error(detail);
+    }
+    return data;
+  }
+  const reChange = (v) => v === null || v === undefined ? "-"
+    : `<span class="sector-stock-rate ${v > 0 ? "up" : v < 0 ? "down" : ""}">${v > 0 ? "▲" : v < 0 ? "▼" : ""}${Math.abs(v).toFixed(2)}%</span>`;
+
+  async function loadRealEstate(tab) {
+    const statusEl = document.getElementById(`${tab}-status`);
+    const key = reKey(tab);
+    if (!reCache[key]) {
+      statusEl.textContent = "한국부동산원 통계를 불러오는 중… (몇 초 걸릴 수 있어요)";
+      try {
+        reCache[key] = await invokeReb(reRequest(tab));
+      } catch (err) {
+        statusEl.textContent = "조회 실패: " + err.message;
+        return;
+      }
+    }
+    statusEl.textContent = "";
+    fillReSidoOptions(tab, reCache[key]);
+    renderRealEstate(tab);
+  }
+
+  // 시·도 목록 — 최상위(전국, 수도권 같은 권역 합계, 서울 같은 시·도)가 섞여 오는데, 하위 지역이 있는
+  // 것만 "지역" 선택지로 씀(권역 합계는 하위가 없음). 세종은 시·도지만 하위 구가 없어서 예외로 포함.
+  function reSidoList(data) {
+    return data.regions.filter(r => r.depth === 1 && (!r.isLeaf || r.name === "세종"));
+  }
+  function fillReSidoOptions(tab, data) {
+    const sel = document.getElementById(`${tab}-sido`);
+    if (sel.options.length > 1) return; // 이미 채움
+    sel.innerHTML = `<option value="">전국</option>` +
+      reSidoList(data).map(r => `<option value="${escapeHtml(r.name)}">${escapeHtml(r.name)}</option>`).join("");
+  }
+
+  function renderRealEstate(tab) {
+    const data = reCache[reKey(tab)];
+    if (!data) return;
+    const sido = document.getElementById(`${tab}-sido`).value;
+    const unit = tab === "reweekly" ? "지난주" : "지난달";
+    const row = (r) => `
+      <div class="sector-stock-row" data-recls="${r.clsId}" style="cursor:pointer;">
+        <div><span class="sector-stock-name">${escapeHtml(r.name)}</span></div>
+        <div style="text-align:right;">${reChange(r.changePct)}<div class="sector-stock-detail">지수 ${r.index.toFixed(2)}</div></div>
+      </div>`;
+    const card = (title, rows) => rows.length ? `
+      <div class="sector-card">
+        <div class="sector-card-head"><div class="sector-name">${title}</div></div>
+        ${rows.map(row).join("")}
+      </div>` : "";
+    const byChange = (a, b) => (b.changePct ?? -999) - (a.changePct ?? -999);
+
+    let html = `<p class="muted" style="margin-top:0;">${escapeHtml(data.label)} · 기준 ${escapeHtml(data.period.date ?? data.period.id)} (${unit} 대비 변동률) · 지역을 누르면 추이가 나와요</p>`;
+    if (!sido) {
+      const top = data.regions.filter(r => r.depth === 1);
+      html += card("권역 합계", top.filter(r => r.isLeaf && r.name !== "세종"));
+      html += card("시·도", reSidoList(data).sort(byChange));
+    } else {
+      html += card(`${escapeHtml(sido)} 전체`, data.regions.filter(r => r.depth === 1 && r.name === sido));
+      html += card(`${escapeHtml(sido)} 시·군·구 (상승률 높은 순)`, data.regions.filter(r => r.sido === sido && r.depth > 1 && r.isLeaf).sort(byChange));
+    }
+    html += `<div id="${tab}-trend"></div>`;
+    document.getElementById(`${tab}-result`).innerHTML = html;
+  }
+
+  async function showReTrend(tab, clsId) {
+    const data = reCache[reKey(tab)];
+    const region = data?.regions.find(r => String(r.clsId) === String(clsId));
+    const box = document.getElementById(`${tab}-trend`);
+    if (!box || !region) return;
+    box.innerHTML = `<p class="muted">${escapeHtml(region.fullName)} 추이를 불러오는 중…</p>`;
+    box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    try {
+      const res = await invokeReb(reRequest(tab, { clsId: region.clsId }));
+      box.innerHTML = `
+        <div class="sector-card">
+          <div class="sector-card-head"><div class="sector-name">${escapeHtml(region.fullName.replace(/>/g, " › "))} — 최근 ${res.trend.length}${tab === "reweekly" ? "주" : "개월"}</div></div>
+          ${res.trend.map(t => `
+            <div class="sector-stock-row">
+              <span>${escapeHtml(t.date)}</span>
+              <div style="text-align:right;">${reChange(t.changePct)}<div class="sector-stock-detail">지수 ${t.index.toFixed(2)}</div></div>
+            </div>`).join("")}
+        </div>`;
+      box.scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch (err) {
+      box.innerHTML = `<p class="error">추이 조회 실패: ${escapeHtml(err.message)}</p>`;
+    }
+  }
+
+  ["reweekly", "remonthly"].forEach(tab => {
+    document.getElementById(`${tab}-sido`).addEventListener("change", () => renderRealEstate(tab));
+    document.getElementById(`${tab}-result`).addEventListener("click", (e) => {
+      const row = e.target.closest("[data-recls]");
+      if (row) showReTrend(tab, row.dataset.recls);
+    });
+  });
+  document.getElementById("remonthly-type").addEventListener("change", () => loadRealEstate("remonthly"));
 
   // 종목별 대차거래현황 — 적정주가와 같은 회사명 검색 패턴
   let slbDealingSearchTimer = null;
