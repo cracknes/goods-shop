@@ -42,6 +42,7 @@
       <div class="category-group-items" data-subgroup="realestate">
         <button data-tab="reweekly">아파트 매매가격 동향</button>
         <button data-tab="remonthly">월간 주택가격 동향</button>
+        <button data-tab="aptdeals">아파트 실거래가</button>
       </div>
       <div class="category-group-items" data-subgroup="product">
         <button data-tab="productstats">상품통계</button>
@@ -681,6 +682,31 @@
         <div id="remonthly-result"></div>
       </div>
 
+      <!-- 아파트 실거래가: 국토교통부 실거래가 상세 자료(서버 함수 molit-apt-trades, 키는 서버 비밀값으로만 존재).
+           지역 코드 목록은 realestate-regions.js. -->
+      <div class="card" id="aptdeals-panel" hidden>
+        <p class="muted">국토교통부 아파트 매매 실거래가예요. 지역과 계약 연월을 고르면 실제 거래 목록이 나오고, 단지를 누르면 최근 12개월 거래가 나와요. 계약 후 30일 안에 신고되는 자료라 최근 달은 아직 덜 올라와 있을 수 있어요.</p>
+        <div style="display:flex; gap:8px;">
+          <div style="flex:1; min-width:0;">
+            <label class="form-section-label" for="aptdeals-sido" style="margin-top:0;">시·도</label>
+            <select id="aptdeals-sido"></select>
+          </div>
+          <div style="flex:1.4; min-width:0;">
+            <label class="form-section-label" for="aptdeals-sgg" style="margin-top:0;">시·군·구</label>
+            <select id="aptdeals-sgg"></select>
+          </div>
+        </div>
+        <label class="form-section-label" for="aptdeals-ym">계약 연월</label>
+        <select id="aptdeals-ym"></select>
+        <button class="primary" id="aptdeals-run-btn" style="width:100%;">조회</button>
+        <p id="aptdeals-status" class="muted"></p>
+        <div id="aptdeals-filter-box" hidden>
+          <input id="aptdeals-filter" type="text" placeholder="단지명·동으로 좁히기 (예: 은마, 대치동)">
+        </div>
+        <div id="aptdeals-trend"></div>
+        <div id="aptdeals-result"></div>
+      </div>
+
       <div class="card" id="settlementcost-panel" hidden>
         <div class="tab-bar">
           <button type="button" data-settlementcosttab="search" class="active">조회</button>
@@ -770,6 +796,7 @@
 <script src="supabase-client.js"></script>
 <script src="nav.js"></script>
 <script src="pwa.js"></script>
+<script src="realestate-regions.js"></script>
 <script>
   const ADMIN_EMAIL = "admin@admin.com";
 
@@ -851,6 +878,7 @@
     document.getElementById("errorlogs-panel").hidden = tab !== "errorlogs";
     document.getElementById("reweekly-panel").hidden = tab !== "reweekly";
     document.getElementById("remonthly-panel").hidden = tab !== "remonthly";
+    document.getElementById("aptdeals-panel").hidden = tab !== "aptdeals";
     if (tab === "reweekly" || tab === "remonthly") loadRealEstate(tab);
     if (tab === "errorlogs") loadErrorLogs();
   }
@@ -3744,6 +3772,131 @@
     });
   });
   document.getElementById("remonthly-type").addEventListener("change", () => loadRealEstate("remonthly"));
+
+  // ── 아파트 실거래가(국토교통부) ─────────────────────────────────────────────
+  let aptDeals = [];       // 마지막으로 조회한 지역·연월의 거래 전체
+  let aptDealsLawdCd = ""; // 그 조회의 지역 코드(단지 추이 조회에 씀)
+
+  // 금액(만원) → "12억 5,000" / "8,500"
+  function formatManwon(v) {
+    const eok = Math.floor(v / 10000), rest = v % 10000;
+    if (!eok) return rest.toLocaleString();
+    return rest ? `${eok}억 ${rest.toLocaleString()}` : `${eok}억`;
+  }
+
+  (function initAptDealsControls() {
+    const sidoSel = document.getElementById("aptdeals-sido");
+    const sggSel = document.getElementById("aptdeals-sgg");
+    const ymSel = document.getElementById("aptdeals-ym");
+    sidoSel.innerHTML = Object.keys(REALESTATE_REGIONS).map(s => `<option>${s}</option>`).join("");
+    const fillSgg = () => {
+      sggSel.innerHTML = Object.entries(REALESTATE_REGIONS[sidoSel.value])
+        .map(([name, code]) => `<option value="${code}">${name}</option>`).join("");
+    };
+    sidoSel.addEventListener("change", fillSgg);
+    sidoSel.value = "서울";
+    fillSgg();
+    sggSel.value = "11680"; // 기본: 서울 강남구
+    // 최근 12개월. 기본은 지난달 — 이번 달은 신고 기한(30일) 때문에 거래가 덜 올라와 있음
+    const kst = new Date(Date.now() + 9 * 3600 * 1000);
+    const months = [];
+    for (let i = 0; i < 12; i++) {
+      const d = new Date(Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth() - i, 1));
+      months.push(`${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, "0")}`);
+    }
+    ymSel.innerHTML = months.map((m, i) =>
+      `<option value="${m}">${m.slice(0, 4)}년 ${Number(m.slice(4))}월${i === 0 ? " (신고 진행 중)" : ""}</option>`).join("");
+    ymSel.value = months[1];
+  })();
+
+  async function invokeAptDeals(body) {
+    const { data, error } = await supabaseClient.functions.invoke("molit-apt-trades", { body });
+    if (error) {
+      let detail = error.message;
+      try { const b = await error.context.json(); if (b?.error) detail = b.error; } catch (_) {}
+      throw new Error(detail);
+    }
+    return data;
+  }
+
+  function aptDealRow(t, clickable) {
+    const tags = [t.canceled ? `<span class="error" style="font-size:12px;">해제</span>` : "", t.dealingGbn === "직거래" ? `<span class="muted" style="font-size:12px;">직거래</span>` : ""].filter(Boolean).join(" ");
+    return `
+      <div class="sector-stock-row" ${clickable ? `data-aptnm="${escapeHtml(t.aptNm)}" style="cursor:pointer;"` : ""}>
+        <div style="min-width:0;">
+          ${clickable ? `<span class="sector-stock-name">${escapeHtml(t.aptNm)}</span>` : `<span>${escapeHtml(t.date)}</span>`}
+          <div class="sector-stock-detail">${escapeHtml([clickable ? t.umdNm : "", `전용 ${t.area}㎡`, `${t.floor}층`, clickable && t.buildYear ? `${t.buildYear}년` : ""].filter(Boolean).join(" · "))}</div>
+        </div>
+        <div style="text-align:right; flex-shrink:0;">
+          <span class="sector-stock-rate" style="${t.canceled ? "text-decoration:line-through; color:var(--text-soft);" : ""}">${formatManwon(t.amount)}</span>
+          <div class="sector-stock-detail">${clickable ? escapeHtml(t.date.slice(5).replace("-", ".")) : ""} ${tags}</div>
+        </div>
+      </div>`;
+  }
+
+  function renderAptDeals() {
+    const q = document.getElementById("aptdeals-filter").value.trim();
+    const list = q ? aptDeals.filter(t => t.aptNm.includes(q) || t.umdNm.includes(q)) : aptDeals;
+    document.getElementById("aptdeals-result").innerHTML = list.length
+      ? `<div class="sector-card">${list.slice(0, 300).map(t => aptDealRow(t, true)).join("")}</div>`
+        + (list.length > 300 ? `<p class="muted">최근 300건만 보여요. 단지명으로 좁혀 보세요.</p>` : "")
+      : `<p class="muted">거래가 없어요.</p>`;
+  }
+
+  document.getElementById("aptdeals-run-btn").addEventListener("click", async () => {
+    const statusEl = document.getElementById("aptdeals-status");
+    const lawdCd = document.getElementById("aptdeals-sgg").value;
+    const dealYmd = document.getElementById("aptdeals-ym").value;
+    statusEl.textContent = "실거래가를 불러오는 중…";
+    document.getElementById("aptdeals-result").innerHTML = "";
+    document.getElementById("aptdeals-trend").innerHTML = "";
+    try {
+      const data = await invokeAptDeals({ lawdCd, dealYmd });
+      aptDeals = data.items;
+      aptDealsLawdCd = lawdCd;
+      const valid = aptDeals.filter(t => !t.canceled);
+      statusEl.textContent = `${document.getElementById("aptdeals-sgg").selectedOptions[0].text} ${Number(dealYmd.slice(4))}월 거래 ${valid.length}건`
+        + (aptDeals.length > valid.length ? ` (해제 ${aptDeals.length - valid.length}건 별도)` : "") + " · 단지를 누르면 최근 12개월 거래가 나와요";
+      document.getElementById("aptdeals-filter-box").hidden = aptDeals.length === 0;
+      renderAptDeals();
+    } catch (err) {
+      statusEl.textContent = "조회 실패: " + err.message;
+    }
+  });
+  document.getElementById("aptdeals-filter").addEventListener("input", renderAptDeals);
+
+  // 단지 추이: 최근 12개월 그 단지 거래를 전용면적별로 묶어서 보여줌
+  document.getElementById("aptdeals-result").addEventListener("click", async (e) => {
+    const row = e.target.closest("[data-aptnm]");
+    if (!row) return;
+    const aptNm = row.dataset.aptnm;
+    const box = document.getElementById("aptdeals-trend");
+    box.innerHTML = `<p class="muted">${escapeHtml(aptNm)} 최근 12개월 거래를 불러오는 중… (몇 초 걸려요)</p>`;
+    box.scrollIntoView({ behavior: "smooth", block: "start" });
+    try {
+      const { items } = await invokeAptDeals({ lawdCd: aptDealsLawdCd, aptNm, months: 12 });
+      const byArea = new Map();
+      for (const t of items) {
+        const k = Math.round(t.area);
+        if (!byArea.has(k)) byArea.set(k, []);
+        byArea.get(k).push(t);
+      }
+      const cards = [...byArea].sort((a, b) => a[0] - b[0]).map(([area, list]) => {
+        const valid = list.filter(t => !t.canceled);
+        const max = valid.length ? Math.max(...valid.map(t => t.amount)) : 0;
+        return `
+          <div class="sector-card">
+            <div class="sector-card-head"><div class="sector-name">전용 ${area}㎡ · ${valid.length}건${valid.length ? ` · 최근 ${formatManwon(valid[0].amount)} · 최고 ${formatManwon(max)}` : ""}</div></div>
+            ${list.map(t => aptDealRow(t, false)).join("")}
+          </div>`;
+      }).join("");
+      box.innerHTML = `<h3 style="margin:8px 0 12px;">${escapeHtml(aptNm)} — 최근 12개월 (${items.length}건)</h3>` + (cards || `<p class="muted">거래가 없어요.</p>`)
+        + `<button type="button" class="muted" id="aptdeals-trend-close" style="background:none; border:none; cursor:pointer; padding:0; margin-bottom:12px;">✕ 닫기</button>`;
+      document.getElementById("aptdeals-trend-close").addEventListener("click", () => { box.innerHTML = ""; });
+    } catch (err) {
+      box.innerHTML = `<p class="error">조회 실패: ${escapeHtml(err.message)}</p>`;
+    }
+  });
 
   // 종목별 대차거래현황 — 적정주가와 같은 회사명 검색 패턴
   let slbDealingSearchTimer = null;
