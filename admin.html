@@ -1755,7 +1755,10 @@
     });
 
     if (error) {
-      statusEl.textContent = "발송 실패: " + error.message;
+      // 서버가 알려준 실제 이유(예: "이 계정이 마지막으로 로그인한 기기가 없어서…")를 꺼내서 보여줌
+      let detail = error.message;
+      try { const b = await error.context.json(); if (b?.error) detail = b.error; } catch (_) {}
+      statusEl.textContent = "발송 실패: " + detail;
       return;
     }
 
