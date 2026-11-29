@@ -49,6 +49,13 @@
       <span class="mypage-card-label">알림 설정</span>
       <span class="mypage-card-desc" id="push-resubscribe-status">알림이 안 올 때 눌러주세요</span>
     </button>
+    <!-- 계정별 PUSH 수신 거부(push_preferences.opt_out). 누를 때마다 거부 ↔ 허용 전환.
+         거부하면 서버의 모든 알림 발송 함수가 이 계정을 대상에서 뺌(_shared/latest-login-filter.ts). -->
+    <button type="button" class="mypage-card" id="push-optout-btn" style="font-family:inherit; cursor:pointer;">
+      <span class="mypage-card-icon" id="push-optout-icon">🔕</span>
+      <span class="mypage-card-label">PUSH 수신 거부</span>
+      <span class="mypage-card-desc" id="push-optout-status">불러오는 중…</span>
+    </button>
   </div>
 </div>
 
@@ -58,10 +65,38 @@
 <script src="bottom-nav.js"></script>
 <script src="pwa.js"></script>
 <script>
+  let pushOptOut = false;
+  function renderPushOptOut() {
+    document.getElementById("push-optout-status").textContent = pushOptOut
+      ? "지금: 수신 거부 중 (누르면 다시 받기)"
+      : "지금: 받는 중 (누르면 수신 거부)";
+    document.getElementById("push-optout-icon").textContent = pushOptOut ? "🔕" : "🔔";
+  }
+
   (async function initPage() {
     const { data: { user } } = await supabaseClient.auth.getUser();
-    if (!user) location.href = "login.html";
+    if (!user) { location.href = "login.html"; return; }
+    const { data } = await supabaseClient.from("push_preferences").select("opt_out").eq("user_id", user.id).maybeSingle();
+    pushOptOut = !!data?.opt_out; // 설정 행이 없으면 받는 상태(기본값)
+    renderPushOptOut();
   })();
+
+  document.getElementById("push-optout-btn").addEventListener("click", async () => {
+    const statusEl = document.getElementById("push-optout-status");
+    const { data: { user } } = await supabaseClient.auth.getUser();
+    if (!user) return;
+    const next = !pushOptOut;
+    if (next && !confirm("PUSH 수신을 거부할까요? 이 계정으로는 어떤 알림도 받지 않게 돼요.")) return;
+    statusEl.textContent = "저장 중…";
+    const { error } = await supabaseClient.from("push_preferences")
+      .upsert({ user_id: user.id, opt_out: next, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    if (error) {
+      statusEl.textContent = "저장 실패: " + error.message;
+      return;
+    }
+    pushOptOut = next;
+    renderPushOptOut();
+  });
 
   document.getElementById("push-resubscribe-btn").addEventListener("click", async () => {
     const statusEl = document.getElementById("push-resubscribe-status");
