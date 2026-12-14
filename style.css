@@ -3,9 +3,11 @@
      세이지 그린 #6b9080) — 포인트색 하나(--accent)만 바꾸면 거의 전부 자동으로 따라감(아래 두 개,
      --accent-deep/--accent-soft만 하드코딩된 곳이 있어서 같이 추가함: 히어로 그라데이션의 어두운
      쪽 끝 색, 그리고 하단바/뱃지의 연한 배경색). */
-  --accent: #1b9e92;
-  --accent-deep: #137a71;
-  --accent-soft: #e3f5f2;
+  /* 2026-12-14: 사용자 요청으로 녹색 포인트를 없애고 "흰 배경 + 글자로 포인트"(시안 F-2)로 바꿈.
+     --accent는 이제 색이 아니라 강조용 진한 글자색, --accent-soft는 버튼·선택 배경용 아주 옅은 회색. */
+  --accent: #111111;
+  --accent-deep: #000000;
+  --accent-soft: #f4f4f5;
   --bg: #ffffff;
   --bg-soft: #f5f6f7;
   --text: #1c1c1c;
@@ -23,7 +25,7 @@ body {
      CDN으로 실제로 불러와서(각 HTML head의 <link> 참고) 맨 앞에 둠. */
   font-family: "Wanted Sans", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   color: var(--text);
-  background: var(--bg-soft);
+  background: var(--bg); /* 회색 배경 → 흰 배경 */
   line-height: 1.6;
   overflow-x: hidden;
   /* PWA 풀스크린 실행 시 노치/상태바 영역을 피해서 내용이 그려지도록 함 (노치 없는 기기는 0이라 영향 없음) */
@@ -34,13 +36,13 @@ body {
 a { color: var(--accent); }
 
 .hero {
-  background: linear-gradient(135deg, var(--accent), var(--accent-deep));
-  color: #fff;
+  background: var(--accent-soft); /* 녹색 그라데이션 → 옅은 회색 + 진한 글자 */
+  color: var(--text);
   padding: 48px 32px;
   border-radius: 28px;
   margin-bottom: 24px;
 }
-.hero h1 { color: #fff; margin: 0 0 8px; font-size: 30px; }
+.hero h1 { color: var(--text); margin: 0 0 8px; font-size: 30px; }
 .hero p { margin: 0; opacity: 0.9; font-size: 16px; }
 
 /* 메인 배너 캐러셀(2026-10-31, 동행복권 참고) — 손가락 스와이프 감지를 직접 짜는 대신 브라우저
@@ -145,7 +147,7 @@ nav .brand { font-weight: 700; color: var(--accent); flex-shrink: 0; }
   cursor: pointer;
 }
 .category-list button:hover { background: var(--bg-soft); }
-.category-list button.active { background: var(--accent); color: #fff; font-weight: 600; }
+.category-list button.active { background: none; color: var(--text); font-weight: 800; }
 .shop-content { flex: 1; min-width: 0; }
 
 /* 관리자페이지는 상품 페이지와 달리 왼쪽 사이드바 대신 위쪽 가로 메뉴로 대분류를 보여줌
@@ -174,24 +176,28 @@ nav .brand { font-weight: 700; color: var(--accent); flex-shrink: 0; }
    flex-basis를 0으로 둬서 글자 길이와 상관없이 항상 같은 폭 — 내용에 따라 폭이 달라져
    간격이 흔들리던 예전 문제(아래 모바일 규칙 주석 참고)도 생기지 않음.
    PC처럼 화면이 넓을 땐 버튼이 지나치게 길어지지 않게 최대 폭을 두고 가운데에 둠. */
-.category-maingroup { display: flex; gap: 8px; width: 100%; max-width: 480px; margin: 0 auto; }
+.category-maingroup { display: flex; gap: 0; width: 100%; max-width: 480px; margin: 0 auto; border-bottom: 1px solid #f0f0f0; }
 .category-maingroup button { flex: 1 1 0; text-align: center; white-space: nowrap; }
 /* 하위 메뉴와 구분되도록 대분류 글씨를 더 크고 진하게 함 */
-.category-group-toggle { font-size: 16px; font-weight: 700; }
+.category-group-toggle { font-size: 17px; font-weight: 800; color: #c4c4c4; border-radius: 0; padding: 10px 2px; position: relative; }
+.category-group-toggle:hover { background: none; color: #8a8a8a; }
 /* 선택자 우선순위 문제로 실제 버그가 있었음: 공용 규칙 .category-list button.active가
    (클래스 2개+요소 1개로) .category-group-toggle.active(클래스 2개)보다 우선순위가 높아서,
    활성화된 버튼만 font-weight가 600으로 미묘하게 바뀌어 그 버튼 폭이 달라지고, 그 뒤에 오는
    버튼들 위치가 어떤 메뉴를 눌렀는지에 따라 들쭉날쭉 밀리는 문제가 있었음(스크린샷으로 비교해
    확인함 — "주식"이 활성화됐을 때와 "메뉴"가 활성화됐을 때 대분류 줄 간격이 서로 달랐음).
    항상 700으로 고정해서 해결. */
-.category-group-toggle.active { background: var(--accent); color: #fff; font-weight: 700; }
+/* 선택된 대메뉴: 진한 글자 + 아래 검은 밑줄(시안 F-2). 굵기는 선택 여부와 관계없이 800으로 고정 —
+   굵기가 바뀌면 버튼 폭이 달라져 대메뉴 간격이 흔들리던 예전 문제가 다시 생김. */
+.category-group-toggle.active { background: none; color: var(--text); font-weight: 800; }
+.category-group-toggle.active::after { content: ""; position: absolute; left: 24%; right: 24%; bottom: -1px; height: 2px; border-radius: 2px; background: var(--text); }
 /* 하위 메뉴는 줄바꿈하지 않고 한 줄로 두고 가로 스크롤(스와이프)로 넘기게 함 — 직접 만든
    스와이프 동작 감지는 휴대폰마다 인식이 들쭉날쭉해서(실제로 잘 안 먹히는 걸 확인함), 브라우저가
    원래 잘 처리하는 가로 스크롤을 그대로 쓰는 쪽으로 바꿈. */
 .category-group-items {
   display: flex;
   flex-wrap: nowrap;
-  gap: 4px;
+  gap: 18px; /* 글자만 있는 하위 메뉴라 간격으로 구분 */
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
@@ -205,7 +211,9 @@ nav .brand { font-weight: 700; color: var(--accent); flex-shrink: 0; }
   min-width: 0;
 }
 .category-group-items::-webkit-scrollbar { display: none; }
-.category-group-items button { flex: 0 0 auto; }
+.category-group-items button { flex: 0 0 auto; padding: 8px 0; border-radius: 0; color: #a0a0a0; font-weight: 500; }
+.category-group-items button:hover { background: none; color: #555; }
+.category-group-items button.active { background: none; color: var(--text); font-weight: 800; }
 /* 마지막 버튼 뒤에 여백을 주려고 컨테이너에 padding-right를 줬었는데, 안드로이드 Chrome 등
    일부 브라우저는 가로 스크롤 컨테이너의 "끝쪽 padding"을 스크롤 가능 영역에 포함 안 시키는
    경우가 있어서(실기기로 확인됨 — 끝까지 스크롤해도 마지막 버튼이 화면 끝에 그대로 붙어 있었음)
@@ -219,25 +227,30 @@ nav .brand { font-weight: 700; color: var(--accent); flex-shrink: 0; }
 
 /* 페이지 내 탭 전환 (예: 문의하기 - 문의 접수하기 / 내 문의내역) */
 .tab-bar { display: flex; gap: 8px; margin-bottom: 16px; }
+/* 탭(조회/이력 등)도 메뉴와 같은 "글자 + 밑줄" 스타일 */
+.tab-bar { gap: 0; border-bottom: 1px solid #f0f0f0; }
 .tab-bar button {
   flex: 1;
   text-align: center;
   padding: 10px 12px;
-  border-radius: 999px;
+  border-radius: 0;
   border: none;
-  background: var(--bg-soft);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: none;
   font-size: 14px;
+  font-weight: 700;
   font-family: inherit;
-  color: var(--text);
+  color: #a8a8a8;
   cursor: pointer;
 }
-.tab-bar button.active { background: var(--accent); color: #fff; font-weight: 600; }
+.tab-bar button.active { color: var(--text); border-bottom-color: var(--text); }
 
 h1 { font-size: 22px; font-weight: 800; }
 
 .card {
-  background: var(--bg-soft);
-  border: 1px solid var(--border);
+  background: var(--bg);
+  border: 1px solid #eeeeee;
   border-radius: 20px;
   padding: 20px;
   margin-bottom: 16px;
@@ -421,20 +434,21 @@ h1 { font-size: 22px; font-weight: 800; }
   100% { transform: scale(1) rotate(0); }
 }
 
+/* 버튼: 색으로 채우지 않고 옅은 회색 바탕 + 진한 굵은 글자(시안 F-2) */
 .primary {
   display: inline-block;
-  background: var(--accent);
-  color: #fff;
+  background: var(--accent-soft);
+  color: var(--text);
   border: none;
   border-radius: 999px;
   padding: 12px 20px;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 800;
   cursor: pointer;
   text-decoration: none;
   box-sizing: border-box;
 }
-.primary:hover { opacity: 0.9; }
+.primary:hover { background: #e9e9eb; }
 .primary:disabled { opacity: 0.4; cursor: default; }
 .primary:disabled:hover { opacity: 0.4; }
 
@@ -633,7 +647,7 @@ textarea { resize: vertical; }
   flex-shrink: 0;
 }
 .reorder-btn:disabled { opacity: 0.3; cursor: default; }
-.reorder-btn:hover:not(:disabled) { background: var(--accent); color: #fff; }
+.reorder-btn:hover:not(:disabled) { background: #e9e9eb; color: var(--text); }
 
 .icon-delete-btn {
   width: 32px;
@@ -689,8 +703,8 @@ textarea { resize: vertical; }
   font-family: inherit;
 }
 #pwa-install-btn {
-  background: var(--accent);
-  color: #fff;
+  background: var(--accent-soft);
+  color: var(--text);
   border-radius: 999px;
   padding: 8px 14px;
   font-size: 13px;
@@ -820,8 +834,8 @@ th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--bor
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: var(--accent);
-  color: #fff;
+  background: var(--accent-soft);
+  color: var(--text);
   font-size: 13px;
   font-weight: 700;
   display: flex;
