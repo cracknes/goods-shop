@@ -1036,3 +1036,17 @@ a { color: var(--accent); }
 .inline-bar { flex: 1; height: 6px; background: #f2f4f6; border-radius: 3px; margin: 0 14px; overflow: hidden; min-width: 40px; }
 .inline-bar > span { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
 nav .brand { color: var(--text); font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+/* 오늘의 시장: 투자자별 순매수·거래대금·상승/하락 줄(2026-12-17, 네이버 증권 데이터) */
+.market-sub { margin-top: 12px; padding-top: 10px; border-top: 1px solid #f2f4f6; }
+.market-sub-title { font-size: 12px; font-weight: 700; color: #6b7684; margin-bottom: 4px; }
+.market-sub-title span { font-weight: 500; color: #b0b8c1; }
+.market-sub-row { display: flex; justify-content: space-between; font-size: 13px; color: #6b7684; line-height: 1.75; }
+.market-sub-row b { font-weight: 700; color: var(--text); }
+.market-sub-row b.up, .market-sub-row em.up { color: var(--up); }
+.market-sub-row b.down, .market-sub-row em.down { color: var(--down); }
+.market-sub-row em { font-style: normal; }
+.market-sub-title, .market-sub-row span { white-space: nowrap; }
+.market-grid > div + div { padding-left: 14px; }
+.market-grid > div:first-child { padding-right: 14px; }
+.market-change { white-space: nowrap; }
+@media (max-width: 340px) { .market-value { font-size: 22px; } .market-change { font-size: 13px; } }

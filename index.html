@@ -196,8 +196,9 @@
     NEWSPAPERS = error || !data ? [] : data;
   }
 
-  // 홈 맨 위 날짜(예: "12월 16일 수요일")와 오늘의 시장 카드. 시장 데이터는 KRX 일별 확정치라
-  // 장중에는 직전 거래일 값이 나와서 기준일을 오른쪽 위에 같이 보여줌. 실패하면 카드를 숨김.
+  // 홈 날짜(예: "12월 17일 목요일")와 오늘의 시장 카드(서버 함수 market-summary).
+  // (2026-12-17) 네이버 증권 데이터로 장중 실시간 지수 + 투자자별 순매수(개인·외국인·기관) + 거래대금·상승/하락
+  // 종목 수를 보여줌. 네이버가 실패하면 서버가 KRX 종가(지수·등락만)로 대신 주고, 그때는 추가 지표 줄을 숨김.
   (function renderHomeTop() {
     document.getElementById("home-date").textContent =
       new Date().toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "long" });
@@ -205,18 +206,39 @@
       .then(r => r.ok ? r.json() : null)
       .then(d => {
         if (!d || !d.kospi) return;
+        const dirOf = (v) => v > 0 ? "up" : v < 0 ? "down" : "";
+        const arrowOf = (v) => v > 0 ? "▲" : v < 0 ? "▼" : "";
+        const signed = (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toLocaleString()}`;
         const cell = (q) => {
-          if (!q) return "";
-          const dir = q.changeRate > 0 ? "up" : q.changeRate < 0 ? "down" : "";
-          const arrow = q.changeRate > 0 ? "▲" : q.changeRate < 0 ? "▼" : "";
+          if (!q) return "<div></div>";
           return `<div>
             <div class="market-name">${escapeHtml(q.name)}</div>
             <div class="market-value">${q.close.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-            <div class="market-change ${dir}">${arrow} ${Math.abs(q.change).toLocaleString(undefined, { maximumFractionDigits: 2 })} (${Math.abs(q.changeRate).toFixed(2)}%)</div>
+            <div class="market-change ${dirOf(q.changeRate)}">${arrowOf(q.changeRate)} ${Math.abs(q.change).toLocaleString(undefined, { maximumFractionDigits: 2 })} (${Math.abs(q.changeRate).toFixed(2)}%)</div>
+            ${q.investors ? `
+              <div class="market-sub">
+                <div class="market-sub-title">순매수 <span>(억원)</span></div>
+                ${[["개인", q.investors.personal], ["외국인", q.investors.foreign], ["기관", q.investors.institutional]].map(([label, v]) =>
+                  `<div class="market-sub-row"><span>${label}</span><b class="${dirOf(v)}">${signed(v)}</b></div>`).join("")}
+              </div>
+              <div class="market-sub">
+                <div class="market-sub-row"><span>거래대금</span><b>${q.tradingValueJo.toLocaleString()}조</b></div>
+                <div class="market-sub-row"><span>상승 종목</span><b class="up">${q.rise.toLocaleString()}</b></div>
+                <div class="market-sub-row"><span>하락 종목</span><b class="down">${q.fall.toLocaleString()}</b></div>
+              </div>` : ""}
           </div>`;
         };
         document.getElementById("market-grid").innerHTML = cell(d.kospi) + cell(d.kosdaq);
-        document.getElementById("market-meta").textContent = `KRX · ${Number(d.basDd.slice(4, 6))}/${Number(d.basDd.slice(6, 8))} 종가`;
+        let meta;
+        if (d.source === "naver") {
+          const t = d.kospi.tradedAt ? new Date(d.kospi.tradedAt) : null;
+          const hhmm = t ? t.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Seoul" }) : "";
+          const md = t ? `${t.getMonth() + 1}/${t.getDate()}` : "";
+          meta = d.kospi.marketStatus === "OPEN" ? `장중 · ${hhmm} 기준` : `${md} 장마감`;
+        } else {
+          meta = `KRX · ${Number(d.basDd.slice(4, 6))}/${Number(d.basDd.slice(6, 8))} 종가`;
+        }
+        document.getElementById("market-meta").textContent = meta;
         document.getElementById("market-card").hidden = false;
       })
       .catch(() => {});
