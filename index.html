@@ -18,15 +18,6 @@
 <nav id="nav"></nav>
 <nav id="bottom-nav" class="bottom-nav"></nav>
 <div class="wrap wrap-wide">
-  <!-- (2026-12-16 리디자인) 날짜 + 오늘의 시장(코스피·코스닥, 서버 함수 market-summary) -->
-  <p class="home-date" id="home-date"></p>
-  <div class="card market-card" id="market-card" hidden>
-    <div class="market-card-head">
-      <span class="market-card-title">오늘의 시장</span>
-      <span class="market-card-meta" id="market-meta"></span>
-    </div>
-    <div class="market-grid" id="market-grid"></div>
-  </div>
   <div id="hero-area">
     <div class="hero">
       <h1>지후네 하우스</h1>
@@ -44,6 +35,15 @@
       }
     } catch (_) {}
   </script>
+  <!-- 배너를 맨 위에 두고(사용자 요청, 2026-12-16), 그 아래 날짜 + 오늘의 시장(코스피·코스닥, 서버 함수 market-summary) -->
+  <p class="home-date" id="home-date"></p>
+  <div class="card market-card" id="market-card" hidden>
+    <div class="market-card-head">
+      <span class="market-card-title">오늘의 시장</span>
+      <span class="market-card-meta" id="market-meta"></span>
+    </div>
+    <div class="market-grid" id="market-grid"></div>
+  </div>
   <div class="card" id="push-subscribe-card" hidden>
     <h2 style="margin-top:0;">알림 받기 🔔</h2>
     <p class="muted">새로운 소식을 알림으로 받아보세요.</p>
