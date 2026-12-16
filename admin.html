@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#f9fafb">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -4047,14 +4047,15 @@
   // (표는 투박해 보인다는 피드백, 이미 쓰던 공용 카드 컴포넌트를 재사용)
   // ── 공용 꺾은선 그래프 ─────────────────────────────────────────────────────
   // 월별 주식결제대금(월별 추이)과 일별 거래대금 팝업(상세)에서 같이 씀.
-  // 사이트가 무채색 디자인이라 색 대신 선 모양으로 구분(첫 선 = 검정 실선, 둘째 선 = 회색 점선) + 범례·끝값 라벨.
+  // (2026-12-16 리디자인) 첫 선 = 대표색 파랑 + 옅은 면, 둘째 선 = 회색. 선택: 최고점 라벨(markMax),
+  // 마지막 구간 점선(partialLast — 이번 달처럼 집계 중인 값). 범례(2개 이상일 때)·끝값 라벨로 색만으로 구분하지 않음.
   // 손가락/마우스를 올리면 가장 가까운 지점에 세로선이 붙고 그 지점의 모든 값이 툴팁으로 나옴.
-  //   points: [{ tip: "툴팁 제목", x: "x축 글자"(없으면 생략), values: [숫자...] }]
-  //   series: [{ name, color, dash }]  unit: "조원"  note: 범례 아래 안내(선택)
-  function renderLineChart({ points, series, unit, note = "", digits = 1 }) {
+  //   points: [{ tip: "툴팁 제목", x: "x축 글자"(없으면 생략), values: [숫자...], maxLabel?: "6월 최고" }]
+  //   series: [{ name, color }]  unit: "조원"  note: 그래프 아래 안내(선택)
+  function renderLineChart({ points, series, unit, note = "", digits = 1, markMax = false, partialLast = false }) {
     if (points.length < 2) return "";
     // 폰 화면 폭에 가까운 좌표계로 그려서 글자가 작아지지 않게 함(넓은 화면에선 최대 440px까지 늘어남)
-    const W = 300, H = 200, L = 34, R = 46, T = 14, B = 26;
+    const W = 300, H = 200, L = 34, R = 46, T = 22, B = 26;
     const maxV = Math.max(...points.flatMap(p => p.values));
     const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000].find(s => maxV / s <= 4) ?? Math.ceil(maxV / 4);
     const top = Math.ceil(maxV / step) * step || step;
@@ -4064,44 +4065,64 @@
     const fmtEnd = (v) => v.toLocaleString(undefined, { maximumFractionDigits: v < 100 ? digits : 0 });
     const grid = [];
     for (let v = 0; v <= top; v += step) {
-      grid.push(`<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#eeeeee" stroke-width="1"/>
-        <text x="${L - 6}" y="${y(v) + 3.5}" text-anchor="end" font-size="11" fill="#9a9a9a">${fmtAxis(v)}</text>`);
+      grid.push(`<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#f2f4f6" stroke-width="1"/>
+        <text x="${L - 6}" y="${y(v) + 3.5}" text-anchor="end" font-size="11" fill="#b0b8c1">${fmtAxis(v)}</text>`);
     }
     const xLabels = points.map((p, i) => p.x
-      ? `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#9a9a9a">${escapeHtml(p.x)}</text>` : "").join("");
+      ? `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#8b95a1">${escapeHtml(p.x)}</text>` : "").join("");
     const li = points.length - 1;
+    const solidEnd = partialLast ? li - 1 : li; // 점선으로 그릴 마지막 구간 앞까지는 실선
+    const pathOf = (si, from, to) => points.slice(from, to + 1).map((p, k) => `${k ? "L" : "M"}${x(from + k).toFixed(1)},${y(p.values[si]).toFixed(1)}`).join("");
+    const gradId = `lg${Math.random().toString(36).slice(2, 8)}`;
+    // 첫 시리즈 아래 옅은 면(대표색, 위→아래로 투명해짐)
+    const area = `<path d="${pathOf(0, 0, li)}L${x(li).toFixed(1)},${y(0)}L${x(0).toFixed(1)},${y(0)}Z" fill="url(#${gradId})"/>`;
     // 선은 뒤 시리즈부터 그려서 첫 시리즈(주인공)가 맨 위에 오게 함
     const lines = series.map((s, si) => ({ s, si })).reverse().map(({ s, si }) => `
-      <path d="${points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.values[si]).toFixed(1)}`).join("")}"
-        fill="none" stroke="${s.color}" stroke-width="2" ${s.dash ? `stroke-dasharray="4 3"` : ""} stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="${pathOf(si, 0, solidEnd)}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      ${partialLast ? `<path d="${pathOf(si, li - 1, li)}" fill="none" stroke="${s.color}" stroke-width="2" stroke-dasharray="3 3" stroke-linecap="round"/>` : ""}
       <circle cx="${x(li)}" cy="${y(points[li].values[si])}" r="4" fill="${s.color}" stroke="#fff" stroke-width="2"/>`).join("");
+    // 최고점 라벨(첫 시리즈 기준): 속이 빈 동그라미 + 진한 말풍선
+    let maxMark = "";
+    if (markMax) {
+      const mi = points.reduce((best, p, i) => p.values[0] > points[best].values[0] ? i : best, 0);
+      const label = points[mi].maxLabel ?? "최고";
+      const lw = label.length * 10 + 14;
+      // 최고점이 맨 끝(마지막 점)이면 끝값 라벨과 겹치지 않게 말풍선을 점의 왼쪽에 둠
+      const lx = mi === li ? x(mi) - lw - 8 : Math.min(Math.max(x(mi) + 6, L), W - R - lw + 30);
+      maxMark = `<circle cx="${x(mi)}" cy="${y(points[mi].values[0])}" r="5" fill="#fff" stroke="${series[0].color}" stroke-width="2"/>
+        <rect x="${lx}" y="${y(points[mi].values[0]) - 20}" width="${lw}" height="18" rx="5" fill="#191f28"/>
+        <text x="${lx + lw / 2}" y="${y(points[mi].values[0]) - 7.5}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">${escapeHtml(label)}</text>`;
+    }
     // 끝값 라벨: 두 선이 가까우면 겹치지 않게 위아래로 벌림
     const ends = series.map((_, si) => ({ si, v: points[li].values[si], y: y(points[li].values[si]) }));
     if (ends.length === 2 && Math.abs(ends[0].y - ends[1].y) < 13) {
       const mid = (ends[0].y + ends[1].y) / 2, up = ends[0].v >= ends[1].v;
       ends[0].y = mid + (up ? -7 : 7); ends[1].y = mid + (up ? 7 : -7);
     }
-    const endLabels = ends.map(e => `<text x="${x(li) + 8}" y="${e.y + 3.5}" font-size="12" ${e.si === 0 ? `font-weight="800" fill="#111"` : `fill="#767676"`}>${fmtEnd(e.v)}</text>`).join("");
-    const legend = series.length > 1 ? series.map(s => `<span><svg width="18" height="8" style="vertical-align:middle"><line x1="0" x2="18" y1="4" y2="4" stroke="${s.color}" stroke-width="2" ${s.dash ? `stroke-dasharray="4 3"` : ""} stroke-linecap="round"/></svg> ${escapeHtml(s.name)}</span>`).join("") : "";
+    const endLabels = ends.map(e => `<text x="${x(li) + 8}" y="${e.y + 3.5}" font-size="12" ${e.si === 0 ? `font-weight="800" fill="#191f28"` : `fill="#8b95a1"`}>${fmtEnd(e.v)}</text>`).join("");
+    const legend = series.length > 1 ? series.map(s => `<span><svg width="16" height="8" style="vertical-align:middle"><line x1="0" x2="16" y1="4" y2="4" stroke="${s.color}" stroke-width="3" stroke-linecap="round"/></svg> ${escapeHtml(s.name)}</span>`).join("") : "";
     const data = JSON.stringify({ top, T, B, digits, series: series.map(s => ({ name: s.name, color: s.color })), points: points.map((p, i) => ({ x: x(i), tip: p.tip, values: p.values })) });
     return `
-      <div class="sc-chart" data-chart="${escapeHtml(data)}" data-unit="${escapeHtml(unit)}" style="position:relative; margin-bottom:14px;">
-        <div style="display:flex; gap:16px; font-size:12px; color:var(--text-soft); margin-bottom:4px;">
-          ${legend}<span style="margin-left:auto;">단위: ${escapeHtml(unit)}</span>
+      <div class="sc-chart" data-chart="${escapeHtml(data)}" data-unit="${escapeHtml(unit)}" style="position:relative;">
+        <div style="display:flex; gap:14px; font-size:12px; color:#4e5968; margin-bottom:6px;">
+          ${legend}<span style="margin-left:auto; color:#b0b8c1;">단위: ${escapeHtml(unit)}</span>
         </div>
-        ${note ? `<div style="font-size:11px; color:var(--text-soft); margin-bottom:2px;">${escapeHtml(note)}</div>` : ""}
         <svg class="sc-svg" viewBox="0 0 ${W} ${H}" width="100%" style="display:block; max-width:440px; margin:0 auto; touch-action:pan-y;" role="img" aria-label="${escapeHtml(series.map(s => s.name).join("·"))} 추이(${escapeHtml(unit)})">
+          <defs><linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${series[0].color}" stop-opacity="0.16"/><stop offset="1" stop-color="${series[0].color}" stop-opacity="0.02"/></linearGradient></defs>
           ${grid.join("")}
           ${xLabels}
+          ${area}
           ${lines}
+          ${maxMark}
           ${endLabels}
           <g class="sc-hover" style="display:none;">
-            <line class="sc-cross" y1="${T}" y2="${H - B}" stroke="#cccccc" stroke-width="1"/>
+            <line class="sc-cross" y1="${T}" y2="${H - B}" stroke="#d1d6db" stroke-width="1"/>
             ${series.map((s, si) => `<circle class="sc-dot" data-si="${si}" r="4" fill="${s.color}" stroke="#fff" stroke-width="2"/>`).join("")}
           </g>
           <rect class="sc-hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/>
         </svg>
-        <div class="sc-tip" style="display:none; position:absolute; top:24px; pointer-events:none; background:#fff; border:1px solid #e5e5e5; border-radius:10px; padding:6px 10px; font-size:12px; line-height:1.5; box-shadow:0 4px 12px rgba(0,0,0,.08); white-space:nowrap; z-index:2;"></div>
+        ${note ? `<div style="font-size:12px; color:#8b95a1; margin-top:6px;">${escapeHtml(note)}</div>` : ""}
+        <div class="sc-tip" style="display:none; position:absolute; top:24px; pointer-events:none; background:#fff; border:1px solid #e5e8eb; border-radius:10px; padding:6px 10px; font-size:12px; line-height:1.5; box-shadow:0 4px 12px rgba(0,0,0,.08); white-space:nowrap; z-index:2;"></div>
       </div>`;
   }
 
@@ -4131,7 +4152,7 @@
       tip.append(head);
       d.series.forEach((s, si) => {
         const line = document.createElement("div");
-        if (si > 0) line.style.color = "#767676";
+        if (si > 0) line.style.color = "#8b95a1";
         line.textContent = `${s.name} ${fmt(p.values[si])}${chart.dataset.unit}`;
         tip.append(line);
       });
@@ -4149,56 +4170,65 @@
     });
   })();
 
-  // 월별 주식결제대금 그래프(목록 위): 거래대금·결제대금, 둘 다 조원이라 축 하나
-  function renderSettlementCostChart(result) {
-    const months = [...result.monthly].sort((a, b) => a.yymm.localeCompare(b.yymm));
+  // 월별 주식결제대금 화면(리디자인): 큰 숫자 카드(가장 최근 달) → 월별 추이 그래프 → 월별 목록(막대 비교)
+  function renderSettlementCostTable(result) {
     const JO = 1_000_000_000_000;
-    // 이번 달은 아직 집계 중이라 값이 작게 나옴 — x축에 "*"와 안내로 표시
+    const months = [...result.monthly].sort((a, b) => a.yymm.localeCompare(b.yymm));
+    if (!months.length) return `<p class="muted">데이터가 없습니다.</p>`;
+    const trade = (m) => (m.marketSettleTradeAmt + m.stockSettleTradeAmt + m.kotcTradeAmt) / JO;
+    const settled = (m) => (m.marketSettleSettledAmt + m.stockSettleSettledAmt + m.kotcSettledAmt) / JO;
+    const fmt = (v) => v.toLocaleString(undefined, { maximumFractionDigits: 1 });
+    // 이번 달은 아직 집계 중이라 값이 작게 나옴 — 배지·점선·x축 "*"로 표시
     const kstNow = new Date(Date.now() + 9 * 3600 * 1000);
     const thisYm = `${kstNow.getUTCFullYear()}${String(kstNow.getUTCMonth() + 1).padStart(2, "0")}`;
-    const partial = months.length > 0 && months[months.length - 1].yymm === thisYm;
+    const last = months[months.length - 1];
+    const partial = last.yymm === thisYm;
     const every = months.length > 8 ? 2 : 1; // 달이 많으면 한 칸씩 건너 표시
-    const points = months.map((m, i) => {
-      const isPartial = partial && i === months.length - 1;
-      const showX = i % every === 0 || i === months.length - 1;
-      return {
-        tip: `${m.yymm.slice(0, 4)}년 ${Number(m.yymm.slice(4))}월${isPartial ? " (집계 중)" : ""}`,
-        x: showX ? `${Number(m.yymm.slice(4))}월${isPartial ? "*" : ""}` : "",
-        values: [
-          (m.marketSettleTradeAmt + m.stockSettleTradeAmt + m.kotcTradeAmt) / JO,
-          (m.marketSettleSettledAmt + m.stockSettleSettledAmt + m.kotcSettledAmt) / JO,
-        ],
-      };
-    });
-    return renderLineChart({
-      points,
-      series: [{ name: "거래대금", color: "#111" }, { name: "결제대금", color: "#9a9a9a", dash: true }],
-      unit: "조원",
-      note: partial ? "* 이번 달은 집계 중이라 값이 작게 보여요" : "",
-    });
-  }
 
-  function renderSettlementCostTable(result) {
-    const toJo = (n) => (n / 1_000_000_000_000).toLocaleString(undefined, { maximumFractionDigits: 1 });
+    const hero = `
+      <div class="sector-card hero-number-card" style="margin-bottom:12px;">
+        <div class="hero-number-label">${Number(last.yymm.slice(4))}월 거래대금 ${partial ? `<span class="badge-pending">집계 중</span>` : ""}</div>
+        <div class="hero-number">${trade(last).toLocaleString(undefined, { maximumFractionDigits: 0 })}<small>조원</small></div>
+        <div class="hero-number-sub">결제대금 ${fmt(settled(last))}조원</div>
+        <div class="hero-number-src">출처: 예탁결제원 · 최근 ${months.length}개월 월별 증권결제대금</div>
+      </div>`;
+
+    const chart = renderLineChart({
+      points: months.map((m, i) => {
+        const isPartial = partial && i === months.length - 1;
+        return {
+          tip: `${m.yymm.slice(0, 4)}년 ${Number(m.yymm.slice(4))}월${isPartial ? " (집계 중)" : ""}`,
+          x: i % every === 0 || i === months.length - 1 ? `${Number(m.yymm.slice(4))}월${isPartial ? "*" : ""}` : "",
+          maxLabel: `${Number(m.yymm.slice(4))}월 최고`,
+          values: [trade(m), settled(m)],
+        };
+      }),
+      series: [{ name: "거래대금", color: "#3182f6" }, { name: "결제대금", color: "#b0b8c1" }],
+      unit: "조원",
+      markMax: true,
+      partialLast: partial,
+      note: partial ? "점선은 이번 달 집계 중인 구간이에요." : "",
+    });
+
+    // 월별 목록: 최신 달이 위, 막대는 기간 중 최대 거래대금 대비 비율
+    const maxTrade = Math.max(...months.map(trade));
+    const rows = [...months].reverse().map(m => `
+      <div class="sector-stock-row settlementcost-month-row" data-yymm="${m.yymm}" style="cursor:pointer;" title="클릭하면 일별 거래대금 팝업을 볼 수 있어요">
+        <span class="sector-stock-name" style="flex-shrink:0;">${m.yymm.slice(0, 4)}.${m.yymm.slice(4, 6)}</span>
+        <span class="inline-bar"><span style="width:${(trade(m) / maxTrade * 100).toFixed(1)}%"></span></span>
+        <div style="text-align:right; flex-shrink:0;">
+          <span style="font-size:15px; font-weight:800;">${fmt(trade(m))}조</span>
+          <div class="sector-stock-detail">결제 ${fmt(settled(m))}조</div>
+        </div>
+      </div>`).join("");
+
     return `
-      ${renderSettlementCostChart(result)}
-      <div class="sector-card">
-        ${result.monthly.map(m => {
-          const totalTrade = m.marketSettleTradeAmt + m.stockSettleTradeAmt + m.kotcTradeAmt;
-          const totalSettled = m.marketSettleSettledAmt + m.stockSettleSettledAmt + m.kotcSettledAmt;
-          const ym = `${m.yymm.slice(0, 4)}.${m.yymm.slice(4, 6)}`;
-          return `
-            <div class="sector-stock-row settlementcost-month-row" data-yymm="${m.yymm}" style="cursor:pointer;" title="클릭하면 일별 거래대금 팝업을 볼 수 있어요">
-              <span class="sector-stock-name">${ym}</span>
-              <div style="text-align:right;">
-                <span style="font-size:14px; font-weight:400;">거래대금 ${toJo(totalTrade)}조원</span>
-                <div class="sector-stock-detail">결제대금 ${toJo(totalSettled)}조원</div>
-              </div>
-            </div>
-          `;
-        }).join("")}
+      ${hero}
+      <div class="sector-card" style="margin-bottom:12px;">
+        <div style="font-size:17px; font-weight:800; margin-bottom:8px;">월별 추이</div>
+        ${chart}
       </div>
-    `;
+      <div class="sector-card">${rows}</div>`;
   }
 
   function renderDailyTradingValueChart(days) {
@@ -4224,11 +4254,13 @@
         tip: `${d.date} (${new Date(d.date + "T00:00:00").toLocaleDateString("ko-KR", { weekday: "short" })})`,
         // 마지막 날짜는 바로 앞 표시 날짜와 너무 가까우면 생략(글자 겹침 방지)
         x: i % every === 0 || (i === sorted.length - 1 && i % every >= every / 2) ? `${Number(d.date.slice(8, 10))}일` : "",
+        maxLabel: `${Number(d.date.slice(8, 10))}일 최고`,
         values: [d.tradingValue / 1_000_000_000_000],
       })),
-      series: [{ name: "거래대금", color: "#111" }],
+      series: [{ name: "거래대금", color: "#3182f6" }],
       unit: "조원",
       digits: 2,
+      markMax: true,
     });
 
     return `

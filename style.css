@@ -3,16 +3,19 @@
      세이지 그린 #6b9080) — 포인트색 하나(--accent)만 바꾸면 거의 전부 자동으로 따라감(아래 두 개,
      --accent-deep/--accent-soft만 하드코딩된 곳이 있어서 같이 추가함: 히어로 그라데이션의 어두운
      쪽 끝 색, 그리고 하단바/뱃지의 연한 배경색). */
-  /* 2026-12-14: 사용자 요청으로 녹색 포인트를 없애고 "흰 배경 + 글자로 포인트"(시안 F-2)로 바꿈.
-     --accent는 이제 색이 아니라 강조용 진한 글자색, --accent-soft는 버튼·선택 배경용 아주 옅은 회색. */
-  --accent: #111111;
-  --accent-deep: #000000;
-  --accent-soft: #f4f4f5;
+  /* 2026-12-16 리디자인(다른 에이전트 시안 "JiHoo's House 리디자인 시안" 기준, 토스 증권 스타일):
+     대표색 파랑 하나 + 옅은 회색 배경(--page) + 흰 카드. 상승 빨강/하락 파랑(국내 관례). */
+  --accent: #3182f6;
+  --accent-deep: #1b64da;
+  --accent-soft: #e8f3ff;
+  --page: #f9fafb;
+  --up: #f04452;
+  --down: #3182f6;
   --bg: #ffffff;
   --bg-soft: #f5f6f7;
-  --text: #1c1c1c;
-  --text-soft: #767676;
-  --border: #e5e5e5;
+  --text: #191f28;
+  --text-soft: #8b95a1;
+  --border: #e5e8eb;
   --danger: #dc3545;
 }
 * { box-sizing: border-box; }
@@ -928,3 +931,104 @@ body.has-bottom-nav { padding-bottom: calc(env(safe-area-inset-bottom) + 92px); 
 }
 .bottom-nav a .bottom-nav-icon { font-size: 20px; line-height: 1; }
 .bottom-nav a.active { color: var(--accent); font-weight: 700; background: var(--accent-soft); }
+
+/* ═══════════════════════════════════════════════════════════════════════════════════
+   2026-12-16 리디자인 — "JiHoo's House 리디자인 시안"(토스 증권 스타일) 기준.
+   대표색 파랑 하나(--accent), 옅은 회색 배경(--page) 위 흰 카드(약한 그림자), 주요 버튼은 파랑으로 채움,
+   상승 빨강/하락 파랑. 예전 규칙을 여기저기 고치는 대신 이 구획에서 한 번에 덮어씀(파일 맨 끝이라 우선 적용).
+   ═══════════════════════════════════════════════════════════════════════════════════ */
+body { background: var(--page); }
+nav { background: var(--page); border-bottom: none; }
+a { color: var(--accent); }
+
+/* 카드: 테두리 대신 아주 약한 그림자 */
+.card { background: #fff; border: none; border-radius: 20px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.03); }
+.card .sector-card, .sector-card { background: #fff; border: 1px solid #f2f4f6; }
+
+/* 주요 버튼: 파랑으로 채움 */
+.primary { background: var(--accent); color: #fff; font-weight: 700; border-radius: 14px; padding: 14px 20px; }
+.primary:hover { background: var(--accent-deep); opacity: 1; }
+#pwa-install-btn { background: var(--accent); color: #fff; }
+
+/* 관리자 대메뉴: 글자 + 선택 밑줄(진한 남색) */
+.category-group-toggle { color: #b0b8c1; }
+.category-group-toggle:hover { color: #6b7684; }
+.category-group-toggle.active { color: var(--text); }
+.category-group-toggle.active::after { background: var(--text); }
+.category-maingroup { border-bottom-color: #f2f4f6; }
+
+/* 관리자 하위메뉴: 테두리 칩, 선택은 진한 남색 칩 */
+.category-group-items { gap: 8px; }
+.category-group-items button { padding: 8px 14px; border: 1px solid var(--border); border-radius: 999px; background: #fff; color: #4e5968; font-weight: 600; font-size: 14px; }
+.category-group-items button:hover { background: #f9fafb; color: var(--text); }
+.category-group-items button.active { background: var(--text); border-color: var(--text); color: #fff; font-weight: 700; }
+
+/* 탭(조회/이력 등): 회색 틀 안 흰 칸(세그먼트) */
+.tab-bar { gap: 2px; border-bottom: none; background: #f2f4f6; padding: 4px; border-radius: 12px; }
+.tab-bar button { border-radius: 9px; border-bottom: none; margin-bottom: 0; padding: 8px 12px; color: #8b95a1; font-weight: 700; }
+.tab-bar button.active { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
+
+/* 홈 카테고리(오늘의 뉴스/한글놀이/숫자놀이): 세그먼트(관리자 페이지 메뉴는 제외) */
+.shop-layout:not(#admin-body) .category-list { background: #f2f4f6; padding: 4px; border-radius: 14px; gap: 2px; }
+.shop-layout:not(#admin-body) .category-list button { border-radius: 10px; color: #8b95a1; font-weight: 700; text-align: center; }
+.shop-layout:not(#admin-body) .category-list button:hover { background: none; color: var(--text); }
+.shop-layout:not(#admin-body) .category-list button.active { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
+
+/* 상승/하락 색 */
+.sector-stock-rate.up { color: var(--up); }
+.sector-stock-rate.down { color: var(--down); }
+.sector-rank { background: var(--accent-soft); color: var(--accent); }
+.reorder-btn:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent); }
+
+/* 마이 카드 */
+.mypage-card { background: #fff; border: none; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.03); }
+.mypage-card:hover { box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06); }
+.mypage-card-icon { background: var(--accent-soft); color: var(--accent); }
+
+/* 하단 탭바: 흰 바, 아이콘(선) + 글자, 선택은 파랑 */
+.bottom-nav { box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08); }
+.bottom-nav a.active { color: var(--accent); background: none; font-weight: 700; }
+.bottom-nav a .bottom-nav-icon svg { width: 22px; height: 22px; display: block; }
+
+/* 상단: 알림 아이콘 버튼 */
+.nav-bell { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06); color: var(--text); }
+.nav-bell svg { width: 20px; height: 20px; }
+
+/* 홈: 날짜 + 오늘의 시장 카드 */
+.home-date { font-size: 13px; color: var(--text-soft); margin: 0 0 12px 2px; }
+.market-card { padding: 18px 20px; }
+.market-card-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+.market-card-title { font-size: 15px; font-weight: 700; color: #4e5968; }
+.market-card-meta { font-size: 12px; color: #b0b8c1; }
+.market-grid { display: grid; grid-template-columns: 1fr 1fr; }
+.market-grid > div + div { border-left: 1px solid #f2f4f6; padding-left: 18px; }
+.market-name { font-size: 13px; color: #6b7684; }
+.market-value { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; margin: 2px 0; }
+.market-change { font-size: 14px; font-weight: 700; }
+.market-change.up { color: var(--up); }
+.market-change.down { color: var(--down); }
+.market-link { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 14px; text-decoration: none; }
+
+/* 홈: 오늘의 뉴스 목록(아이콘 카드 → 목록) */
+.news-list { padding: 4px 0; }
+.news-row { display: flex; align-items: center; gap: 14px; padding: 14px 18px; text-decoration: none; color: var(--text); }
+.news-row + .news-row { border-top: 1px solid #f2f4f6; }
+.news-badge { flex-shrink: 0; width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; color: #191f28; }
+.news-row-text { flex: 1; min-width: 0; }
+.news-row-title { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.news-row-sub { font-size: 12px; color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.news-row-arrow { color: #c4cbd3; flex-shrink: 0; }
+
+/* 주식 화면: 큰 숫자 카드 */
+.hero-number-card { padding: 20px; }
+.hero-number-label { font-size: 14px; color: #6b7684; display: flex; align-items: center; gap: 8px; }
+.badge-pending { font-size: 12px; font-weight: 700; color: #f59f00; background: #fff4e0; padding: 2px 8px; border-radius: 6px; }
+.hero-number { font-size: 34px; font-weight: 800; letter-spacing: -0.03em; margin: 4px 0 2px; }
+.hero-number small { font-size: 18px; font-weight: 700; margin-left: 2px; }
+.hero-number-sub { font-size: 15px; color: #4e5968; font-weight: 600; }
+.hero-number-src { font-size: 12px; color: #b0b8c1; margin-top: 10px; }
+
+/* 목록 막대(월별 거래대금 비교) */
+.inline-bar { flex: 1; height: 6px; background: #f2f4f6; border-radius: 3px; margin: 0 14px; overflow: hidden; min-width: 40px; }
+.inline-bar > span { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+nav .brand { color: var(--text); font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }

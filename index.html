@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#f9fafb">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -18,6 +18,15 @@
 <nav id="nav"></nav>
 <nav id="bottom-nav" class="bottom-nav"></nav>
 <div class="wrap wrap-wide">
+  <!-- (2026-12-16 리디자인) 날짜 + 오늘의 시장(코스피·코스닥, 서버 함수 market-summary) -->
+  <p class="home-date" id="home-date"></p>
+  <div class="card market-card" id="market-card" hidden>
+    <div class="market-card-head">
+      <span class="market-card-title">오늘의 시장</span>
+      <span class="market-card-meta" id="market-meta"></span>
+    </div>
+    <div class="market-grid" id="market-grid"></div>
+  </div>
   <div id="hero-area">
     <div class="hero">
       <h1>지후네 하우스</h1>
@@ -187,17 +196,50 @@
     NEWSPAPERS = error || !data ? [] : data;
   }
 
+  // 홈 맨 위 날짜(예: "12월 16일 수요일")와 오늘의 시장 카드. 시장 데이터는 KRX 일별 확정치라
+  // 장중에는 직전 거래일 값이 나와서 기준일을 오른쪽 위에 같이 보여줌. 실패하면 카드를 숨김.
+  (function renderHomeTop() {
+    document.getElementById("home-date").textContent =
+      new Date().toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "long" });
+    fetch(`${SUPABASE_URL}/functions/v1/market-summary`)
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (!d || !d.kospi) return;
+        const cell = (q) => {
+          if (!q) return "";
+          const dir = q.changeRate > 0 ? "up" : q.changeRate < 0 ? "down" : "";
+          const arrow = q.changeRate > 0 ? "▲" : q.changeRate < 0 ? "▼" : "";
+          return `<div>
+            <div class="market-name">${escapeHtml(q.name)}</div>
+            <div class="market-value">${q.close.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+            <div class="market-change ${dir}">${arrow} ${Math.abs(q.change).toLocaleString(undefined, { maximumFractionDigits: 2 })} (${Math.abs(q.changeRate).toFixed(2)}%)</div>
+          </div>`;
+        };
+        document.getElementById("market-grid").innerHTML = cell(d.kospi) + cell(d.kosdaq);
+        document.getElementById("market-meta").textContent = `KRX · ${Number(d.basDd.slice(4, 6))}/${Number(d.basDd.slice(6, 8))} 종가`;
+        document.getElementById("market-card").hidden = false;
+      })
+      .catch(() => {});
+  })();
+
+  // (2026-12-16 리디자인) 똑같은 문서 아이콘 카드 격자 → 한 장짜리 목록. 왼쪽 배지는 사용자가 고른
+  // 카드 배경색 + 이름 첫 글자, 아래 줄은 링크 주소(사이트 이름). 실시간 헤드라인은 별도 데이터가 필요해 아직 없음.
   function renderNewsMenu() {
     const container = document.getElementById("products");
-    container.style.display = ""; // 상품 그리드와 동일한 카드 그리드 레이아웃 사용
-    container.innerHTML = NEWSPAPERS.map(n => `
-      <a class="product-card news-card" href="${n.url}" ${n.same_tab ? "" : `target="_blank" rel="noopener"`} style="text-decoration:none; color:inherit;">
-        <div class="thumb" style="background:${n.gradient}">${NEWS_ICON}</div>
-        <div class="body">
-          <div class="name">${escapeHtml(n.name)}</div>
-        </div>
-      </a>
-    `).join("");
+    container.style.display = "block";
+    const host = (url) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch (_) { return ""; } };
+    container.innerHTML = NEWSPAPERS.length ? `
+      <div class="card news-list" style="padding:4px 0;">
+        ${NEWSPAPERS.map(n => `
+          <a class="news-row" href="${escapeHtml(n.url)}" ${n.same_tab ? "" : `target="_blank" rel="noopener"`}>
+            <span class="news-badge" style="background:${escapeHtml(n.gradient)}">${escapeHtml((n.name || "?").trim().charAt(0))}</span>
+            <span class="news-row-text">
+              <span class="news-row-title" style="display:block;">${escapeHtml(n.name)}</span>
+              <span class="news-row-sub" style="display:block;">${escapeHtml(host(n.url))}</span>
+            </span>
+            <span class="news-row-arrow">›</span>
+          </a>`).join("")}
+      </div>` : `<div class="card"><p class="muted" style="margin:0;">마이 → 오늘의 뉴스 관리에서 바로가기를 추가해 보세요.</p></div>`;
   }
 
   function showWrongAnswerAlert(message) {

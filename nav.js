@@ -103,22 +103,26 @@ async function renderNav() {
     : user.email === "admin@admin.com" ? "Master"
     : user.user_metadata?.name || user.user_metadata?.full_name || (user.email ?? "").split("@")[0];
 
-  // 문의하기/결제내역/내 정보는 하단 탭바의 "마이" 메뉴(mypage.html)에 모아뒀으므로
-  // 헤더에는 따로 안 둠(중복).
+  // (2026-12-16 리디자인) 상단은 로고 + 알림 아이콘만 둠 — "관리자"·"로그아웃(이름)"은 마이 화면으로
+  // 옮김(시안 기준). 마이 화면이 그려볼 수 있게 관리자 여부·표시 이름을 window.navUser로 넘겨줌.
+  window.navUser = user ? { isAdmin, displayName } : null;
+  document.dispatchEvent(new Event("nav-ready"));
+
   nav.innerHTML = `
     <a class="brand" href="index.html">JiHoo's House</a>
     <div class="nav-links">
-      ${isAdmin ? `<a href="admin.html">관리자</a>` : ""}
-      ${user ? `<button id="logout-btn">로그아웃${displayName ? `(${escapeHtml(displayName)})` : ""}</button>` : `<a href="login.html">로그인</a>`}
+      ${user
+        ? `<a class="nav-bell" href="notifications.html" aria-label="알림(PUSH)내역">
+             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+           </a>`
+        : `<a href="login.html">로그인</a>`}
     </div>
   `;
+}
 
-  const logoutBtn = document.getElementById("logout-btn");
-  if (logoutBtn) {
-    logoutBtn.addEventListener("click", async () => {
-      await supabaseClient.auth.signOut();
-      location.href = "index.html";
-    });
-  }
+// 로그아웃(마이 화면 버튼에서 호출)
+async function logoutNow() {
+  await supabaseClient.auth.signOut();
+  location.href = "index.html";
 }
 renderNav();

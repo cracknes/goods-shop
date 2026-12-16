@@ -25,18 +25,19 @@ async function renderBottomNav() {
   // 켜져 있어야 자연스러움 — 문의내역(contact.html)은 "문의" 탭과 겹쳐서 거긴 제외함.
   const myPages = ["mypage.html", "profile.html", "orders.html"];
 
+  // (2026-12-16 리디자인) 이모지 아이콘 → 선 아이콘(SVG). 색은 글자색을 따라가서 선택된 탭은 파랑.
   el.innerHTML = `
     <a href="index.html" class="${isActive("index.html")}">
-      <span class="bottom-nav-icon">🏠</span>홈
+      <span class="bottom-nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg></span>홈
     </a>
     <a href="https://weather.naver.com/today/09740690" target="_blank" rel="noopener noreferrer">
-      <span class="bottom-nav-icon">🌤️</span>날씨
+      <span class="bottom-nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M9 2v1.5M3 8h1.5M4.8 3.8l1 1M13.2 3.8l-1 1"/><path d="M8 20h9.5a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.6 1.5A2.8 2.8 0 0 0 8 20z"/></svg></span>날씨
     </a>
     <a href="contact.html" class="${isActive("contact.html")}">
-      <span class="bottom-nav-icon">💬</span>문의
+      <span class="bottom-nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/></svg></span>문의
     </a>
     <a href="mypage.html" class="${myPages.includes(path) ? "active" : ""}">
-      <span class="bottom-nav-icon">👤</span>마이
+      <span class="bottom-nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>마이
     </a>
   `;
 }

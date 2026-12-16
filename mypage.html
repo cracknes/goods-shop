@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#f9fafb">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -18,10 +18,16 @@
 <nav id="bottom-nav" class="bottom-nav"></nav>
 <div class="wrap">
   <div class="mypage-hello">
-    <p class="mypage-hello-greet">안녕하세요 👋</p>
+    <p class="mypage-hello-greet">안녕하세요<span id="mypage-name"></span> 👋</p>
     <p class="mypage-hello-sub">마이 메뉴에서 정보를 관리하세요</p>
   </div>
+  <!-- (2026-12-16 리디자인) 상단에 있던 "관리자"·"로그아웃"을 이쪽으로 옮김. 관리자 카드는 관리자만 보임. -->
   <div class="mypage-grid">
+    <a class="mypage-card" href="admin.html" id="mypage-admin-card" hidden>
+      <span class="mypage-card-icon">🛠️</span>
+      <span class="mypage-card-label">관리자 페이지</span>
+      <span class="mypage-card-desc">주식·부동산·사용자 관리</span>
+    </a>
     <a class="mypage-card" href="profile.html">
       <span class="mypage-card-icon">🙍</span>
       <span class="mypage-card-label">회원정보 수정</span>
@@ -57,7 +63,18 @@
       <span class="mypage-card-desc" id="push-optout-status">불러오는 중…</span>
     </button>
   </div>
+  <button type="button" onclick="logoutNow()" style="display:block; width:100%; margin-top:16px; padding:14px; border:none; border-radius:14px; background:#fff; color:#6b7684; font-family:inherit; font-size:14px; font-weight:600; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,.04);">로그아웃</button>
 </div>
+<script>
+  // nav.js가 로그인 정보를 확인하면(관리자 여부·표시 이름) 관리자 카드와 인사말 이름을 채움
+  function applyNavUser() {
+    const u = window.navUser;
+    if (!u) return;
+    document.getElementById("mypage-admin-card").hidden = !u.isAdmin;
+    if (u.displayName) document.getElementById("mypage-name").textContent = `, ${u.displayName}님`;
+  }
+  document.addEventListener("nav-ready", applyNavUser);
+</script>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="supabase-client.js"></script>
